@@ -1,0 +1,6 @@
+{
+  "name": "SALE",
+  "description": "منصة مصرية لاكتشاف عروض الملابس والأحذية ومستحضرات التجميل القريبة منك وأونلاين — قبل ما تشتري... شوف SALE!",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

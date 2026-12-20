@@ -1,0 +1,164 @@
+{
+  "databaseId": "ai-studio-android-sale-8ba94dec-f876-4678-b0f4-51d2e13fb575",
+  "entities": {
+    "UserProfile": {
+      "description": "Private authenticated user profile for SALE shoppers and store owners.",
+      "properties": {
+        "userId": { "type": "string", "description": "Immutable Firebase Auth UID matching document ID." },
+        "name": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 200 },
+        "work": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "birthDate": { "type": "string", "maxLength": 30 },
+        "gender": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 120 },
+        "accountRole": { "type": "string", "enum": ["buyer", "seller"] },
+        "selectedGender": { "type": "string", "enum": ["ALL", "MALE", "FEMALE", "UNISEX"] },
+        "selectedAreaId": { "type": "string", "maxLength": 60, "optional": true },
+        "marketingConsent": { "type": "boolean" },
+        "createdAt": { "type": "timestamp", "serverTimestamp": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "serverTimestamp": true }
+      },
+      "required": [
+        "userId",
+        "name",
+        "username",
+        "address",
+        "work",
+        "phone",
+        "birthDate",
+        "gender",
+        "email",
+        "accountRole",
+        "selectedGender",
+        "marketingConsent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoriteRecord": {
+      "description": "User-saved offer favorite reference stored under the user's private subcollection.",
+      "properties": {
+        "offerId": { "type": "string", "maxLength": 80, "description": "Immutable offer ID matching document ID." },
+        "title": { "type": "string", "maxLength": 140 },
+        "storeName": { "type": "string", "maxLength": 120, "optional": true },
+        "createdAt": { "type": "timestamp", "serverTimestamp": true, "immutable": true }
+      },
+      "required": ["offerId", "title", "createdAt"]
+    },
+    "CloudOffer": {
+      "description": "Store owner uploaded product or promotional offer synced across SALE users.",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Immutable Firebase Auth UID of the store owner who created the offer." },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "mainCategoryId": { "type": "string", "enum": ["clothes", "shoes", "beauty", "appliances", "accessories"] },
+        "subcategoryId": { "type": "string", "maxLength": 80 },
+        "targetGender": { "type": "string", "enum": ["ALL", "MALE", "FEMALE", "UNISEX"] },
+        "promoBadge": { "type": "string", "maxLength": 60 },
+        "originalPriceEgp": { "type": "number", "minimum": 0, "optional": true },
+        "currentPriceEgp": { "type": "number", "minimum": 0, "optional": true },
+        "channel": { "type": "string", "enum": ["in_store", "online", "both"] },
+        "externalBuyUrl": { "type": "string", "maxLength": 300, "optional": true },
+        "terms": { "type": "string", "maxLength": 500 },
+        "sizesCsv": { "type": "string", "maxLength": 120 },
+        "colorsCsv": { "type": "string", "maxLength": 120 },
+        "imageKey": { "type": "string", "maxLength": 80 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "pending_review", "approved", "published", "rejected", "paused", "expired", "suspended"]
+        },
+        "createdAt": { "type": "timestamp", "serverTimestamp": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "serverTimestamp": true }
+      },
+      "required": [
+        "ownerId",
+        "storeName",
+        "title",
+        "mainCategoryId",
+        "subcategoryId",
+        "targetGender",
+        "promoBadge",
+        "channel",
+        "terms",
+        "sizesCsv",
+        "colorsCsv",
+        "imageKey",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudReport": {
+      "description": "User-submitted report on an offer for SALE moderation review.",
+      "properties": {
+        "reporterUid": { "type": "string", "description": "Immutable Firebase Auth UID of the reporter." },
+        "offerId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "offerTitle": { "type": "string", "maxLength": 140 },
+        "storeName": { "type": "string", "maxLength": 120 },
+        "reasonId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "timestamp", "serverTimestamp": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "serverTimestamp": true }
+      },
+      "required": [
+        "reporterUid",
+        "offerId",
+        "offerTitle",
+        "storeName",
+        "reasonId",
+        "details",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/admins/{uid}",
+        "description": "Admin role marker documents. Read by self only; written strictly via backend or console.",
+        "access": { "read": "owner", "write": "none" }
+      },
+      {
+        "path": "/users/{userId}",
+        "entity": "UserProfile",
+        "description": "Private shopper or store owner profile.",
+        "access": { "read": "ownerOrAdmin", "create": "owner", "update": "ownerOrAdmin", "delete": "ownerOrAdmin" }
+      },
+      {
+        "path": "/users/{userId}/favorites/{offerId}",
+        "entity": "FavoriteRecord",
+        "description": "Private saved deal references belonging to the user.",
+        "access": { "read": "owner", "list": "owner", "create": "owner", "update": "owner", "delete": "owner" }
+      },
+      {
+        "path": "/offers/{offerId}",
+        "entity": "CloudOffer",
+        "description": "Shared SALE catalog offers and store owner product uploads.",
+        "access": {
+          "read": "signedInPublishedOrOwnerOrAdmin",
+          "list": "signedInFilteredByStatusOrOwnerOrAdmin",
+          "create": "signedInOwner",
+          "update": "ownerOrAdmin",
+          "delete": "ownerOrAdmin"
+        }
+      },
+      {
+        "path": "/reports/{reportId}",
+        "entity": "CloudReport",
+        "description": "Offer moderation reports submitted by authenticated users.",
+        "access": {
+          "read": "reporterOrAdmin",
+          "list": "reporterOrAdmin",
+          "create": "signedInReporter",
+          "update": "admin",
+          "delete": "admin"
+        }
+      }
+    ]
+  }
+}

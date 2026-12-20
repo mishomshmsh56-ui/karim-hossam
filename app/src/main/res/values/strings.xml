@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">SALE</string>
+    <string name="brand_english">SALE</string>
+    <string name="slogan_ar">قبل ما تشتري... شوف SALE!</string>
+    <string name="slogan_en">Before you buy... check SALE!</string>
+    <string name="tagline_ar">كل العروض حواليك في مكان واحد</string>
+    <string name="tagline_en">All deals around you in one place</string>
+</resources>

@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNonNegativeNumber(data, key) {
+      return !(key in data) || ((data[key] is number) && data[key] >= 0 && data[key] <= 100000000);
+    }
+
+    function isValidAccountRole(role) {
+      return role in ['buyer', 'seller'];
+    }
+
+    function isValidTargetGender(g) {
+      return g in ['ALL', 'MALE', 'FEMALE', 'UNISEX'];
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['clothes', 'shoes', 'beauty', 'appliances', 'accessories'];
+    }
+
+    function isValidChannel(ch) {
+      return ch in ['in_store', 'online', 'both'];
+    }
+
+    function isValidOfferStatus(st) {
+      return st in ['draft', 'pending_review', 'approved', 'published', 'rejected', 'paused', 'expired', 'suspended'];
+    }
+
+    function isValidReportStatus(st) {
+      return st in ['open', 'resolved', 'dismissed'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'name', 'username', 'address', 'work', 'phone',
+          'birthDate', 'gender', 'email', 'accountRole', 'selectedGender',
+          'marketingConsent', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'name', 'username', 'address', 'work', 'phone',
+          'birthDate', 'gender', 'email', 'accountRole', 'selectedGender',
+          'selectedAreaId', 'marketingConsent', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.name is string && data.name.size() <= 100
+        && data.username is string && data.username.size() <= 60
+        && data.address is string && data.address.size() <= 200
+        && data.work is string && data.work.size() <= 100
+        && data.phone is string && data.phone.size() <= 30
+        && data.birthDate is string && data.birthDate.size() <= 30
+        && data.gender is string && data.gender.size() <= 20
+        && data.email is string && data.email.size() <= 120
+        && isValidAccountRole(data.accountRole)
+        && isValidTargetGender(data.selectedGender)
+        && isOptionalString(data, 'selectedAreaId', 60)
+        && data.marketingConsent is bool
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFavoriteRecord(data, offerId) {
+      return data.keys().hasAll(['offerId', 'title', 'createdAt'])
+        && data.keys().hasOnly(['offerId', 'title', 'storeName', 'createdAt'])
+        && data.offerId == offerId
+        && data.offerId is string && data.offerId.size() >= 1 && data.offerId.size() <= 80
+        && data.title is string && data.title.size() <= 140
+        && isOptionalString(data, 'storeName', 120)
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCloudOffer(data) {
+      return data.keys().hasAll([
+          'ownerId', 'storeName', 'title', 'mainCategoryId', 'subcategoryId',
+          'targetGender', 'promoBadge', 'channel', 'terms', 'sizesCsv',
+          'colorsCsv', 'imageKey', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'storeName', 'title', 'mainCategoryId', 'subcategoryId',
+          'targetGender', 'promoBadge', 'originalPriceEgp', 'currentPriceEgp',
+          'channel', 'externalBuyUrl', 'terms', 'sizesCsv', 'colorsCsv',
+          'imageKey', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isValidCategory(data.mainCategoryId)
+        && data.subcategoryId is string && data.subcategoryId.size() <= 80
+        && isValidTargetGender(data.targetGender)
+        && data.promoBadge is string && data.promoBadge.size() <= 60
+        && isOptionalNonNegativeNumber(data, 'originalPriceEgp')
+        && isOptionalNonNegativeNumber(data, 'currentPriceEgp')
+        && isValidChannel(data.channel)
+        && isOptionalString(data, 'externalBuyUrl', 300)
+        && data.terms is string && data.terms.size() <= 500
+        && data.sizesCsv is string && data.sizesCsv.size() <= 120
+        && data.colorsCsv is string && data.colorsCsv.size() <= 120
+        && data.imageKey is string && data.imageKey.size() <= 80
+        && isValidOfferStatus(data.status)
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudReport(data) {
+      return data.keys().hasAll([
+          'reporterUid', 'offerId', 'offerTitle', 'storeName',
+          'reasonId', 'details', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reporterUid', 'offerId', 'offerTitle', 'storeName',
+          'reasonId', 'details', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.offerId is string && data.offerId.size() >= 1 && data.offerId.size() <= 80
+        && data.offerTitle is string && data.offerTitle.size() <= 140
+        && data.storeName is string && data.storeName.size() <= 120
+        && data.reasonId is string && data.reasonId.size() >= 1 && data.reasonId.size() <= 40
+        && data.details is string && data.details.size() <= 500
+        && isValidReportStatus(data.status)
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Admins marker collection (server/console managed only)
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // Private User Profiles & Saved Favorites
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId);
+      allow update: if (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'username', 'address', 'work', 'phone', 'birthDate',
+          'gender', 'email', 'accountRole', 'selectedGender',
+          'selectedAreaId', 'marketingConsent', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) || isAdmin();
+
+      match /favorites/{offerId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(offerId)
+          && isValidFavoriteRecord(incoming(), offerId);
+        allow update: if isOwner(userId)
+          && isValidFavoriteRecord(incoming(), offerId)
+          && incoming().offerId == existing().offerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'storeName'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Shared Cloud Offers Catalog (Store Owner uploads + Admin review)
+    match /offers/{offerId} {
+      allow get: if isSignedIn()
+        && (existing().status == 'published' || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (existing().status == 'published' || existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(offerId)
+        && isValidCloudOffer(incoming())
+        && incoming().ownerId == request.auth.uid
+        && (incoming().status in ['draft', 'pending_review'] || isAdmin());
+      allow update: if isSignedIn()
+        && isValidCloudOffer(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'storeName', 'title', 'mainCategoryId', 'subcategoryId', 'targetGender',
+            'promoBadge', 'originalPriceEgp', 'currentPriceEgp', 'channel',
+            'externalBuyUrl', 'terms', 'sizesCsv', 'colorsCsv', 'imageKey',
+            'status', 'updatedAt'
+          ]))
+          ||
+          (existing().ownerId == request.auth.uid
+            && incoming().status in ['draft', 'pending_review', 'paused']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'storeName', 'title', 'mainCategoryId', 'subcategoryId', 'targetGender',
+              'promoBadge', 'originalPriceEgp', 'currentPriceEgp', 'channel',
+              'externalBuyUrl', 'terms', 'sizesCsv', 'colorsCsv', 'imageKey',
+              'status', 'updatedAt'
+            ]))
+        );
+      allow delete: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Moderation Reports
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(reportId)
+        && isValidCloudReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'open';
+      allow update: if isAdmin()
+        && isValidCloudReport(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+  }
+}
